@@ -94,7 +94,14 @@ employee-system/
 │   └── gen_data.py              # 测试数据生成脚本骨架
 └── docs/
     ├── 架构与数据架构说明.md
-    └── 测试报告.md
+    ├── 测试报告.md
+    └── screenshots/
+        ├── f1_employee_list.jpg
+        ├── f2_employee_detail.jpg
+        ├── f3_employee_create.jpg
+        ├── f4_employee_edit.jpg
+        ├── f5_employee_detail.jpg
+        └── f6_department_stats.jpg
 ```
 
 ## 5. 运行步骤
@@ -179,3 +186,4 @@ python scripts/reconcile.py
 | 5 | `feat: 实现部门统计聚合报表（F6）` | MongoDB 聚合管道、部门统计页面、MySQL 回源 |
 | 6 | `feat: 实现 Outbox Worker 与两库对账（F7）` | 幂等投影、失败重试、延迟统计、对账脚本 |
 | 7 | `docs: 补充 N2 万级文档性能测试结果` | 1 万文档索引对比与 P95 |
+| 8 | `docs: 补全测试报告并整理验收截图` | 第 3–6 节、问题与改进、Trae 记录、6 张截图 |
