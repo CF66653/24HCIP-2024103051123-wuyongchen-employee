@@ -320,3 +320,9 @@ h2 {
   border: 1px solid #fecaca;
   color: #b91c1c;
 }
+
+.page-head-actions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}

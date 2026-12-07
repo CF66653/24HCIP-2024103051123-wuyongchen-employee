@@ -1,0 +1,57 @@
+{% extends "base.html" %}
+
+{% block title %}编辑员工 - {{ emp_no }}{% endblock %}
+
+{% block content %}
+<div class="page-head">
+  <div>
+    <h1>编辑员工 <span class="muted">{{ emp_no }}</span></h1>
+    <p class="muted">工号不可修改；保存时使用版本号防止并发覆盖。</p>
+  </div>
+  <a class="back" href="{{ url_for('employee.employee_detail', emp_no=emp_no) }}">返回详情</a>
+</div>
+
+{% if errors %}
+<div class="alert alert-error">
+  <ul>
+    {% for error in errors %}
+    <li>{{ error }}</li>
+    {% endfor %}
+  </ul>
+</div>
+{% endif %}
+
+{% set selected_dept = form.get('dept_id', '')|string %}
+<form class="form-panel" method="post" action="{{ url_for('employee.update_employee', emp_no=emp_no) }}">
+  <input type="hidden" name="version" value="{{ form.get('version', '') }}">
+  <label>
+    <span>姓名 *</span>
+    <input type="text" name="name" maxlength="32" value="{{ form.get('name', '') }}" required>
+  </label>
+  <label>
+    <span>部门 *</span>
+    <select name="dept_id" required>
+      <option value="">请选择</option>
+      {% for dept in departments %}
+      <option value="{{ dept.dept_id }}" {% if selected_dept == dept.dept_id|string %}selected{% endif %}>{{ dept.dept_name }}</option>
+      {% endfor %}
+    </select>
+  </label>
+  <label>
+    <span>薪资 *</span>
+    <input type="number" name="salary" min="0" max="99999999.99" step="0.01" value="{{ form.get('salary', '') }}" required>
+  </label>
+  <label>
+    <span>入职时间 *</span>
+    <input type="date" name="hire_date" value="{{ form.get('hire_date', '') }}" required>
+  </label>
+  <label>
+    <span>操作人 *</span>
+    <input type="text" name="operator" maxlength="32" value="{{ form.get('operator', 'HR-Admin') }}" required>
+  </label>
+  <div class="filter-actions">
+    <button type="submit">保存修改</button>
+    <a href="{{ url_for('employee.employee_detail', emp_no=emp_no) }}">取消</a>
+  </div>
+</form>
+{% endblock %}

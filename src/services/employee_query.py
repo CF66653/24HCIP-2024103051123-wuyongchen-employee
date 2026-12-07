@@ -101,6 +101,19 @@ def list_departments():
         return [row["dept_name"] for row in cur.fetchall()]
 
 
+def get_employee_for_edit(emp_no):
+    """编辑表单读取权威库当前值，包含乐观锁版本号。"""
+    with mysql_cursor() as cur:
+        cur.execute(
+            "SELECT e.emp_no, e.name, e.dept_id, d.dept_name, e.salary, "
+            "e.hire_date, e.status, e.version "
+            "FROM employee e JOIN department d ON d.dept_id = e.dept_id "
+            "WHERE e.emp_no = %s AND e.is_deleted = 0",
+            (emp_no,),
+        )
+        return cur.fetchone()
+
+
 def list_department_options():
     """新增员工表单的部门下拉项，取权威库，保证 dept_id 有效。"""
     with mysql_cursor() as cur:

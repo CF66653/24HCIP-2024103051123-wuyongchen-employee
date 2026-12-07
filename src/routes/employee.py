@@ -11,8 +11,10 @@ from flask import (
 
 from src.services.employee_command import CommandError
 from src.services.employee_command import create_employee as create_employee_cmd
+from src.services.employee_command import update_employee as update_employee_cmd
 from src.services.employee_query import (
     get_employee,
+    get_employee_for_edit,
     list_department_options,
     list_departments,
 )
@@ -115,9 +117,41 @@ def create_employee():
 
 
 # ---------------- F4 修改员工 ----------------
-@bp.put("/employees/<emp_no>")
+@bp.get("/employees/<emp_no>/edit")
+def edit_employee(emp_no):
+    employee = get_employee_for_edit(emp_no)
+    if not employee:
+        abort(404)
+    return render_template(
+        "employees/edit_form.html",
+        emp_no=emp_no,
+        departments=list_department_options(),
+        form=employee,
+        errors=[],
+    )
+
+
+@bp.post("/employees/<emp_no>/edit")
 def update_employee(emp_no):
-    return _todo(f"F4 修改员工：乐观锁 + 薪资流水 + 事件：{emp_no}")
+    try:
+        salary_changed = update_employee_cmd(emp_no, request.form)
+    except CommandError as exc:
+        return (
+            render_template(
+                "employees/edit_form.html",
+                emp_no=emp_no,
+                departments=list_department_options(),
+                form=request.form,
+                errors=[str(exc)],
+            ),
+            400,
+        )
+
+    message = f"员工 {emp_no} 已更新"
+    if salary_changed:
+        message += "，薪资变更已写入流水。"
+    flash(message, "success")
+    return redirect(url_for("employee.employee_detail", emp_no=emp_no))
 
 
 # ---------------- F5 删除与恢复 ----------------

@@ -75,7 +75,12 @@
         <span class="badge">离职</span>
         {% endif %}
       </td>
-      <td><a href="{{ url_for('employee.employee_detail', emp_no=item.emp_no) }}">详情</a></td>
+      <td>
+        <a href="{{ url_for('employee.employee_detail', emp_no=item.emp_no) }}">详情</a>
+        {% if not item.is_deleted %}
+        · <a href="{{ url_for('employee.edit_employee', emp_no=item.emp_no) }}">编辑</a>
+        {% endif %}
+      </td>
     </tr>
     {% endfor %}
   </tbody>

@@ -11,7 +11,12 @@
       {% if item.updated_at %} · 更新于 {{ item.updated_at }}{% endif %}
     </p>
   </div>
-  <a class="back" href="{{ url_for('employee.list_employees') }}">返回列表</a>
+  <div class="page-head-actions">
+    {% if not item.is_deleted %}
+    <a class="button-link" href="{{ url_for('employee.edit_employee', emp_no=item.emp_no) }}">编辑</a>
+    {% endif %}
+    <a class="back" href="{{ url_for('employee.list_employees') }}">返回列表</a>
+  </div>
 </div>
 
 <section class="panel">

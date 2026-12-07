@@ -16,6 +16,7 @@ from src.db.mysql import mysql_cursor
 
 # 新增表单允许的字段白名单：工号、状态、版本号等一律由服务端决定
 ALLOWED_FIELDS = {"name", "dept_id", "salary", "hire_date"}
+ALLOWED_UPDATE_FIELDS = ALLOWED_FIELDS | {"version", "operator"}
 
 _MAX_SALARY = Decimal("99999999.99")
 
@@ -26,7 +27,7 @@ class CommandError(Exception):
 
 def create_employee(form):
     """校验表单并创建员工，返回系统生成的工号。"""
-    data = _validate(form)
+    data = _validate_employee_fields(form, ALLOWED_FIELDS)
 
     try:
         with mysql_cursor(commit=True) as cur:
@@ -75,8 +76,8 @@ def create_employee(form):
     return emp_no
 
 
-def _validate(form):
-    extra = set(form.keys()) - ALLOWED_FIELDS
+def _validate_employee_fields(form, allowed):
+    extra = set(form.keys()) - allowed
     if extra:
         raise CommandError("请求包含不允许的字段：" + "、".join(sorted(extra)))
 
@@ -120,6 +121,102 @@ def _validate(form):
         "salary": salary,
         "hire_date": hire_date,
     }
+
+
+def update_employee(emp_no, form):
+    """校验并更新员工，返回薪资是否发生变化。"""
+    data = _validate_employee_fields(form, ALLOWED_UPDATE_FIELDS)
+    version = _parse_version(form.get("version"))
+    operator = (form.get("operator") or "").strip()
+    if not operator:
+        raise CommandError("操作人不能为空")
+    if len(operator) > 32:
+        raise CommandError("操作人不能超过 32 个字符")
+
+    try:
+        with mysql_cursor(commit=True) as cur:
+            cur.execute(
+                "SELECT dept_name FROM department WHERE dept_id = %s",
+                (data["dept_id"],),
+            )
+            dept = cur.fetchone()
+            if not dept:
+                raise CommandError("所选部门不存在")
+
+            cur.execute(
+                "SELECT salary, version, status FROM employee "
+                "WHERE emp_no = %s AND is_deleted = 0",
+                (emp_no,),
+            )
+            current = cur.fetchone()
+            if not current:
+                raise CommandError("员工不存在或已删除")
+            if int(current["version"]) != version:
+                raise CommandError("数据已被其他人修改，请刷新后重试")
+
+            old_salary = current["salary"]
+            cur.execute(
+                "UPDATE employee SET name = %s, dept_id = %s, salary = %s, "
+                "hire_date = %s, version = version + 1 "
+                "WHERE emp_no = %s AND version = %s AND is_deleted = 0",
+                (
+                    data["name"],
+                    data["dept_id"],
+                    data["salary"],
+                    data["hire_date"],
+                    emp_no,
+                    version,
+                ),
+            )
+            if cur.rowcount != 1:
+                raise CommandError("数据已被其他人修改，请刷新后重试")
+
+            salary_changed = old_salary != data["salary"]
+            if salary_changed:
+                cur.execute(
+                    "INSERT INTO salary_log "
+                    "(emp_no, old_salary, new_salary, operator) "
+                    "VALUES (%s, %s, %s, %s)",
+                    (emp_no, old_salary, data["salary"], operator),
+                )
+
+            payload = {
+                "emp_no": emp_no,
+                "name": data["name"],
+                "dept_id": data["dept_id"],
+                "dept_name": dept["dept_name"],
+                "salary": str(data["salary"]),
+                "hire_date": data["hire_date"].isoformat(),
+                "status": int(current["status"]),
+                "is_deleted": 0,
+                "version": version + 1,
+            }
+            if salary_changed:
+                payload["old_salary"] = str(old_salary)
+                payload["new_salary"] = str(data["salary"])
+                event_type = "SALARY_CHANGED"
+            else:
+                event_type = "EMPLOYEE_UPDATED"
+
+            cur.execute(
+                "INSERT INTO outbox_event (aggregate_id, event_type, payload) "
+                "VALUES (%s, %s, %s)",
+                (emp_no, event_type, json.dumps(payload, ensure_ascii=False)),
+            )
+    except pymysql.MySQLError as exc:
+        raise CommandError(f"数据库写入失败：{exc}") from exc
+
+    return salary_changed
+
+
+def _parse_version(raw):
+    try:
+        version = int(raw)
+    except (TypeError, ValueError):
+        raise CommandError("页面已过期，请刷新后重试") from None
+    if version < 0:
+        raise CommandError("页面已过期，请刷新后重试")
+    return version
 
 
 def _next_emp_no(cur):
