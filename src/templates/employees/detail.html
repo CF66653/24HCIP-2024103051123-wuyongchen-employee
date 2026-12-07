@@ -12,12 +12,23 @@
     </p>
   </div>
   <div class="page-head-actions">
-    {% if not item.is_deleted %}
+    {% if item.is_deleted %}
+    <form method="post" action="{{ url_for('employee.restore_employee', emp_no=item.emp_no) }}" onsubmit="return confirm('确认恢复该员工？');">
+      <button type="submit" class="button-link button-restore">恢复</button>
+    </form>
+    {% else %}
     <a class="button-link" href="{{ url_for('employee.edit_employee', emp_no=item.emp_no) }}">编辑</a>
+    <form method="post" action="{{ url_for('employee.delete_employee', emp_no=item.emp_no) }}" onsubmit="return confirm('确认将该员工标记为离职？');">
+      <button type="submit" class="button-link button-danger">离职</button>
+    </form>
     {% endif %}
     <a class="back" href="{{ url_for('employee.list_employees') }}">返回列表</a>
   </div>
 </div>
+
+{% if item.is_deleted %}
+<div class="alert alert-error">该员工已被软删除，列表中默认不显示；可点击“恢复”重新启用。</div>
+{% endif %}
 
 <section class="panel">
   <h2>基本信息</h2>

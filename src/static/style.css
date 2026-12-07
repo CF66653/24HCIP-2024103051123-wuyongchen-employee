@@ -326,3 +326,21 @@ h2 {
   align-items: center;
   gap: 12px;
 }
+
+.page-head-actions form {
+  margin: 0;
+}
+
+button.button-link {
+  border: 0;
+  cursor: pointer;
+  font-family: inherit;
+}
+
+.button-danger {
+  background: #dc2626;
+}
+
+.button-restore {
+  background: #059669;
+}

@@ -209,6 +209,72 @@ def update_employee(emp_no, form):
     return salary_changed
 
 
+def delete_employee(emp_no):
+    """软删除：status=0、is_deleted=1，并写 EMPLOYEE_DELETED 事件。"""
+    return _set_deleted(emp_no, deleted=True)
+
+
+def restore_employee(emp_no):
+    """恢复：status=1、is_deleted=0，并写 EMPLOYEE_RESTORED 事件。"""
+    return _set_deleted(emp_no, deleted=False)
+
+
+def _set_deleted(emp_no, deleted):
+    target_is_deleted = 1 if deleted else 0
+    target_status = 0 if deleted else 1
+    event_type = "EMPLOYEE_DELETED" if deleted else "EMPLOYEE_RESTORED"
+
+    try:
+        with mysql_cursor(commit=True) as cur:
+            cur.execute(
+                "SELECT e.name, e.dept_id, d.dept_name, e.salary, e.hire_date, "
+                "e.status, e.is_deleted, e.version "
+                "FROM employee e JOIN department d ON d.dept_id = e.dept_id "
+                "WHERE e.emp_no = %s",
+                (emp_no,),
+            )
+            current = cur.fetchone()
+            if not current:
+                raise CommandError("员工不存在")
+            if int(current["is_deleted"]) == target_is_deleted:
+                if deleted:
+                    raise CommandError("员工已处于离职/删除状态")
+                raise CommandError("员工未处于删除状态，无需恢复")
+
+            cur.execute(
+                "UPDATE employee SET status = %s, is_deleted = %s, "
+                "version = version + 1 "
+                "WHERE emp_no = %s AND is_deleted = %s",
+                (
+                    target_status,
+                    target_is_deleted,
+                    emp_no,
+                    int(current["is_deleted"]),
+                ),
+            )
+            if cur.rowcount != 1:
+                raise CommandError("员工状态已变化，请刷新后重试")
+
+            payload = {
+                "emp_no": emp_no,
+                "name": current["name"],
+                "dept_id": current["dept_id"],
+                "dept_name": current["dept_name"],
+                "salary": str(current["salary"]),
+                "hire_date": current["hire_date"].isoformat(),
+                "status": target_status,
+                "is_deleted": target_is_deleted,
+                "version": int(current["version"]) + 1,
+            }
+            cur.execute(
+                "INSERT INTO outbox_event (aggregate_id, event_type, payload) "
+                "VALUES (%s, %s, %s)",
+                (emp_no, event_type, json.dumps(payload, ensure_ascii=False)),
+            )
+    except pymysql.MySQLError as exc:
+        raise CommandError(f"数据库写入失败：{exc}") from exc
+
+
 def _parse_version(raw):
     try:
         version = int(raw)

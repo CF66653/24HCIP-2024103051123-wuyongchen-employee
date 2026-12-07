@@ -11,6 +11,8 @@ from flask import (
 
 from src.services.employee_command import CommandError
 from src.services.employee_command import create_employee as create_employee_cmd
+from src.services.employee_command import delete_employee as delete_employee_cmd
+from src.services.employee_command import restore_employee as restore_employee_cmd
 from src.services.employee_command import update_employee as update_employee_cmd
 from src.services.employee_query import (
     get_employee,
@@ -155,14 +157,28 @@ def update_employee(emp_no):
 
 
 # ---------------- F5 删除与恢复 ----------------
-@bp.delete("/employees/<emp_no>")
+@bp.post("/employees/<emp_no>/delete")
 def delete_employee(emp_no):
-    return _todo(f"F5 软删除：{emp_no}")
+    try:
+        delete_employee_cmd(emp_no)
+    except CommandError as exc:
+        flash(str(exc), "error")
+        return redirect(url_for("employee.employee_detail", emp_no=emp_no))
+
+    flash(f"员工 {emp_no} 已标记为离职，列表中默认隐藏。", "success")
+    return redirect(url_for("employee.list_employees"))
 
 
 @bp.post("/employees/<emp_no>/restore")
 def restore_employee(emp_no):
-    return _todo(f"F5 离职恢复：{emp_no}")
+    try:
+        restore_employee_cmd(emp_no)
+    except CommandError as exc:
+        flash(str(exc), "error")
+        return redirect(url_for("employee.employee_detail", emp_no=emp_no))
+
+    flash(f"员工 {emp_no} 已恢复。", "success")
+    return redirect(url_for("employee.employee_detail", emp_no=emp_no))
 
 
 # ---------------- F6 部门统计 ----------------
