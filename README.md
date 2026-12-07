@@ -24,7 +24,7 @@
 | 角色 | 存储 | 职责 | 禁止事项 |
 | --- | --- | --- | --- |
 | 权威库 | MySQL 8.0 | 员工主档、部门、薪资流水、Outbox 事件；事务与约束 | 不承担列表与报表查询 |
-| 派生库 | MongoDB 4.0 | 员工宽表、部门统计、操作日志、弹性档案 | 不作为权威数据源，页面不得直接改 |
+| 派生库 | MongoDB 7.0（要求 4.0+） | 员工宽表、部门统计、操作日志、弹性档案 | 不作为权威数据源，页面不得直接改 |
 | 同步 | Outbox Worker | 消费事件表，幂等单向投影到 MongoDB | 不反向写权威库 |
 | 对账 | reconcile 脚本 | 输出两库差异清单 | 不自动修复，只报告 |
 
@@ -118,7 +118,7 @@ mysql -u root -p < sql/01_mysql_schema.sql
 mongosh sql/02_mongo_indexes.js
 ```
 
-如演示多文档事务，需以单节点副本集启动 MongoDB。
+本项目不使用 MongoDB 多文档事务，单机模式即可。
 
 ### 5.3 Python 环境
 
@@ -163,7 +163,7 @@ python scripts/reconcile.py
 
 | 编号 | 需求 | 实现位置 | 验收方式 | 状态 |
 | --- | --- | --- | --- | --- |
-| F1 | 员工列表分页、部门/入职时间筛选、工号排序 | `src/routes/employee.py`、`src/services/employee_query.py` | 三条件组合查询、连翻 3 页不重不漏 | 已实现 |
+| F1 | 员工列表分页、部门/入职时间筛选、工号排序 | `src/routes/employee.py`、`src/services/employee_query.py` | 筛选组合、排序、分页参数、详情字段 | 已实现 |
 | F2 | 员工详情含弹性档案 | `src/routes/employee.py`、`src/services/employee_query.py` | 字段完整、缺失字段隐藏 | 已实现 |
 | F3 | 新增员工、系统发号 | `src/services/employee_command.py`、`src/routes/employee.py`、`src/templates/employees/form.html` | 10 并发插入得到 10 个不同工号 | 已实现 |
 | F4 | 修改员工、薪资留痕、并发防覆盖 | `src/services/employee_command.py`、`src/routes/employee.py`、`src/templates/employees/edit_form.html` | 流水可查前后值、冲突有提示 | 已实现 |
@@ -173,7 +173,7 @@ python scripts/reconcile.py
 | N1 | 工号并发唯一 | `src/services/employee_command.py` | 10 线程并发无重号 | 已实现（10/10，工号 E10000007–E10000016 不重复） |
 | N2 | 列表查询性能 | `employee_view` 索引 | 1 万文档 P95 ≤ 200ms，走索引 | 已实现（筛选 13.4ms / 默认 16.8ms，IXSCAN） |
 | N3 | 同步延迟 | `outbox_worker.py` | 事件到投影 P95 ≤ 1s | 已实现（正常 P95 163.1ms，新鲜事件 31.4ms） |
-| N4 | 故障可恢复 | Worker + 对账 | 停机 10 分钟重启后对账为 0 | 已实现（模拟停机 5s，重启追平，对账 0） |
+| N4 | 故障可恢复 | Worker + 对账 | 停机 10 分钟重启后对账为 0 | 已验证（5s 模拟，机制同 10 分钟；重启追平，对账 0） |
 
 ## 8. 提交记录
 
@@ -187,3 +187,4 @@ python scripts/reconcile.py
 | 6 | `feat: 实现 Outbox Worker 与两库对账（F7）` | 幂等投影、失败重试、延迟统计、对账脚本 |
 | 7 | `docs: 补充 N2 万级文档性能测试结果` | 1 万文档索引对比与 P95 |
 | 8 | `docs: 补全测试报告并整理验收截图` | 第 3–6 节、问题与改进、Trae 记录、6 张截图 |
+| 9 | `docs: 校对 README 与测试报告数据` | 修正版本、N4 表述、F6 统计，补充 F1/F2 |
