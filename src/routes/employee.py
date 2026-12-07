@@ -2,7 +2,6 @@ from flask import (
     Blueprint,
     abort,
     flash,
-    jsonify,
     redirect,
     render_template,
     request,
@@ -15,6 +14,7 @@ from src.services.employee_command import delete_employee as delete_employee_cmd
 from src.services.employee_command import restore_employee as restore_employee_cmd
 from src.services.employee_command import update_employee as update_employee_cmd
 from src.services.employee_query import (
+    get_department_stats,
     get_employee,
     get_employee_for_edit,
     list_department_options,
@@ -184,8 +184,7 @@ def restore_employee(emp_no):
 # ---------------- F6 部门统计 ----------------
 @bp.get("/reports/departments")
 def dept_report():
-    return _todo("F6 部门统计：聚合管道，按人数降序")
+    return render_template("reports/departments.html", **get_department_stats())
 
 
-def _todo(feature):
-    return jsonify({"error": "not implemented", "feature": feature}), 501
+

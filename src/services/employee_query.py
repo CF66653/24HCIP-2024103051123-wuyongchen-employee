@@ -121,6 +121,75 @@ def list_department_options():
         return cur.fetchall()
 
 
+def get_department_stats():
+    """部门统计：优先使用 MongoDB 聚合管道，失败时回源 MySQL。"""
+    pipeline = [
+        {"$match": {"is_deleted": 0, "dept_name": {"$ne": None}}},
+        {
+            "$group": {
+                "_id": "$dept_name",
+                "headcount": {"$sum": 1},
+                "avg_salary": {"$avg": "$salary"},
+                "max_salary": {"$max": "$salary"},
+                "min_salary": {"$min": "$salary"},
+            }
+        },
+        {"$sort": {"headcount": -1, "_id": 1}},
+        {
+            "$project": {
+                "_id": 0,
+                "dept_name": "$_id",
+                "headcount": 1,
+                "avg_salary": 1,
+                "max_salary": 1,
+                "min_salary": 1,
+            }
+        },
+    ]
+    try:
+        rows = list(get_db().employee_view.aggregate(pipeline))
+        if rows:
+            return _stats_result([_normalize_stats(row) for row in rows], "mongodb")
+    except PyMongoError:
+        pass
+
+    rows = _department_stats_mysql()
+    return _stats_result([_normalize_stats(row) for row in rows], "mysql")
+
+
+def _department_stats_mysql():
+    with mysql_cursor() as cur:
+        cur.execute(
+            "SELECT d.dept_name, COUNT(*) AS headcount, "
+            "AVG(e.salary) AS avg_salary, MAX(e.salary) AS max_salary, "
+            "MIN(e.salary) AS min_salary "
+            "FROM employee e JOIN department d ON d.dept_id = e.dept_id "
+            "WHERE e.is_deleted = 0 "
+            "GROUP BY d.dept_name "
+            "ORDER BY headcount DESC, d.dept_name ASC"
+        )
+        return cur.fetchall()
+
+
+def _normalize_stats(row):
+    return {
+        "dept_name": row.get("dept_name"),
+        "headcount": int(row.get("headcount") or 0),
+        "avg_salary": _to_float(row.get("avg_salary")),
+        "max_salary": _to_float(row.get("max_salary")),
+        "min_salary": _to_float(row.get("min_salary")),
+    }
+
+
+def _stats_result(items, source):
+    return {
+        "items": items,
+        "source": source,
+        "dept_count": len(items),
+        "total_headcount": sum(item["headcount"] for item in items),
+    }
+
+
 def _list_from_mongo(page, page_size, dept, start, end, order_dir):
     query = {"is_deleted": 0}
     if dept:

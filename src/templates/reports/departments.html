@@ -1,0 +1,43 @@
+{% extends "base.html" %}
+
+{% block title %}部门统计 - 员工信息管理系统{% endblock %}
+
+{% block content %}
+<div class="page-head">
+  <div>
+    <h1>部门统计</h1>
+    <p class="muted">
+      数据来源：{{ "MongoDB 聚合管道" if source == "mongodb" else "MySQL 权威库（回源）" }}
+      · 共 {{ dept_count }} 个部门 · {{ total_headcount }} 人
+    </p>
+  </div>
+  <a class="button-link" href="{{ url_for('employee.dept_report') }}">刷新</a>
+</div>
+
+{% if items %}
+<table class="grid">
+  <thead>
+    <tr>
+      <th>部门</th>
+      <th>人数</th>
+      <th>平均薪资</th>
+      <th>最高薪资</th>
+      <th>最低薪资</th>
+    </tr>
+  </thead>
+  <tbody>
+    {% for item in items %}
+    <tr>
+      <td>{{ item.dept_name }}</td>
+      <td>{{ item.headcount }}</td>
+      <td>{% if item.avg_salary is not none %}{{ "%.2f"|format(item.avg_salary) }}{% else %}-{% endif %}</td>
+      <td>{% if item.max_salary is not none %}{{ "%.2f"|format(item.max_salary) }}{% else %}-{% endif %}</td>
+      <td>{% if item.min_salary is not none %}{{ "%.2f"|format(item.min_salary) }}{% else %}-{% endif %}</td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+{% else %}
+<p class="empty">暂无统计数据。</p>
+{% endif %}
+{% endblock %}
