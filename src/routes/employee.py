@@ -1,6 +1,21 @@
-from flask import Blueprint, abort, jsonify, render_template, request, url_for
+from flask import (
+    Blueprint,
+    abort,
+    flash,
+    jsonify,
+    redirect,
+    render_template,
+    request,
+    url_for,
+)
 
-from src.services.employee_query import get_employee, list_departments
+from src.services.employee_command import CommandError
+from src.services.employee_command import create_employee as create_employee_cmd
+from src.services.employee_query import (
+    get_employee,
+    list_department_options,
+    list_departments,
+)
 from src.services.employee_query import list_employees as query_employees
 
 bp = Blueprint("employee", __name__)
@@ -59,6 +74,17 @@ def list_employees():
     )
 
 
+# ---------------- F3 新增员工（表单） ----------------
+@bp.get("/employees/new")
+def new_employee():
+    return render_template(
+        "employees/form.html",
+        departments=list_department_options(),
+        form={},
+        errors=[],
+    )
+
+
 # ---------------- F2 员工详情 ----------------
 @bp.get("/employees/<emp_no>")
 def employee_detail(emp_no):
@@ -68,10 +94,24 @@ def employee_detail(emp_no):
     return render_template("employees/detail.html", item=item)
 
 
-# ---------------- F3 新增员工 ----------------
+# ---------------- F3 新增员工（提交） ----------------
 @bp.post("/employees")
 def create_employee():
-    return _todo("F3 新增员工：白名单校验 + 权威库发号 + 同事务写事件")
+    try:
+        emp_no = create_employee_cmd(request.form)
+    except CommandError as exc:
+        return (
+            render_template(
+                "employees/form.html",
+                departments=list_department_options(),
+                form=request.form,
+                errors=[str(exc)],
+            ),
+            400,
+        )
+
+    flash(f"员工 {emp_no} 创建成功，已写入权威库并生成同步事件。", "success")
+    return redirect(url_for("employee.employee_detail", emp_no=emp_no))
 
 
 # ---------------- F4 修改员工 ----------------

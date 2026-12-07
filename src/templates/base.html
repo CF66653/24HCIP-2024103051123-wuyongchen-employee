@@ -11,10 +11,18 @@
     <a class="brand" href="{{ url_for('employee.index') }}">员工信息管理系统</a>
     <nav>
       <a href="{{ url_for('employee.list_employees') }}">员工列表</a>
+      <a href="{{ url_for('employee.new_employee') }}">新增员工</a>
       <a href="{{ url_for('employee.dept_report') }}">部门统计</a>
     </nav>
   </header>
   <main class="container">
+    {% with messages = get_flashed_messages(with_categories=true) %}
+      {% if messages %}
+        {% for category, message in messages %}
+        <div class="alert alert-{{ category }}">{{ message }}</div>
+        {% endfor %}
+      {% endif %}
+    {% endwith %}
     {% block content %}{% endblock %}
   </main>
 </body>

@@ -101,6 +101,13 @@ def list_departments():
         return [row["dept_name"] for row in cur.fetchall()]
 
 
+def list_department_options():
+    """新增员工表单的部门下拉项，取权威库，保证 dept_id 有效。"""
+    with mysql_cursor() as cur:
+        cur.execute("SELECT dept_id, dept_name FROM department ORDER BY dept_id")
+        return cur.fetchall()
+
+
 def _list_from_mongo(page, page_size, dept, start, end, order_dir):
     query = {"is_deleted": 0}
     if dept:

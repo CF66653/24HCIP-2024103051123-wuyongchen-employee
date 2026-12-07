@@ -1,0 +1,52 @@
+{% extends "base.html" %}
+
+{% block title %}新增员工 - 员工信息管理系统{% endblock %}
+
+{% block content %}
+<div class="page-head">
+  <div>
+    <h1>新增员工</h1>
+    <p class="muted">工号由权威库自动生成，前端不可指定。</p>
+  </div>
+  <a class="back" href="{{ url_for('employee.list_employees') }}">返回列表</a>
+</div>
+
+{% if errors %}
+<div class="alert alert-error">
+  <ul>
+    {% for error in errors %}
+    <li>{{ error }}</li>
+    {% endfor %}
+  </ul>
+</div>
+{% endif %}
+
+{% set selected_dept = form.get('dept_id', '')|string %}
+<form class="form-panel" method="post" action="{{ url_for('employee.create_employee') }}">
+  <label>
+    <span>姓名 *</span>
+    <input type="text" name="name" maxlength="32" value="{{ form.get('name', '') }}" required>
+  </label>
+  <label>
+    <span>部门 *</span>
+    <select name="dept_id" required>
+      <option value="">请选择</option>
+      {% for dept in departments %}
+      <option value="{{ dept.dept_id }}" {% if selected_dept == dept.dept_id|string %}selected{% endif %}>{{ dept.dept_name }}</option>
+      {% endfor %}
+    </select>
+  </label>
+  <label>
+    <span>薪资 *</span>
+    <input type="number" name="salary" min="0" max="99999999.99" step="0.01" value="{{ form.get('salary', '') }}" required>
+  </label>
+  <label>
+    <span>入职时间 *</span>
+    <input type="date" name="hire_date" value="{{ form.get('hire_date', '') }}" required>
+  </label>
+  <div class="filter-actions">
+    <button type="submit">保存</button>
+    <a href="{{ url_for('employee.list_employees') }}">取消</a>
+  </div>
+</form>
+{% endblock %}

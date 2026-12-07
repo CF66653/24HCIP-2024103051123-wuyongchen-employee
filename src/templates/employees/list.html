@@ -11,6 +11,7 @@
       · 共 {{ total }} 条 · 每页 {{ page_size }} 条
     </p>
   </div>
+  <a class="button-link" href="{{ url_for('employee.new_employee') }}">新增员工</a>
 </div>
 
 <form class="filters" method="get" action="{{ url_for('employee.list_employees') }}">

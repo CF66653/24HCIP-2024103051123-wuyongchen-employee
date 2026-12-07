@@ -1,8 +1,8 @@
 # 员工信息管理系统（MongoDB + MySQL）
 
 > 课程：《酒店卡口基于 NoSQL 数据库检索技术项目实践》项目二
-> 班级-学号-姓名：待填写
-> 建议仓库名：`24大数据1班-2024xxxxxx-张三-employee`
+> 班级-学号-姓名：24HCIP卓越大数据1班 / 2024103051123 / 吴咏晨
+> 仓库名：`24HCIP-2024103051123-wuyongchen-employee`
 
 ## 1. 项目简介
 
@@ -15,7 +15,7 @@
 3. 离职员工可恢复；
 4. 部门统计报表秒开。
 
-当前进度：建库建表脚本、MongoDB 索引脚本、Flask 入口、双库连接已就绪；**F1/F2 查询功能已实现**（列表分页筛选、详情与弹性档案，派生库未命中时回源 MySQL）；写链路、Worker 与对账仍为骨架。
+当前进度：建库建表脚本、MongoDB 索引脚本、Flask 入口、双库连接已就绪；**F1/F2 查询、F3 新增员工已实现**（列表分页筛选、详情与弹性档案、事务内发号与 Outbox 事件）；F4–F7、Worker 与对账仍待实现。
 
 ## 2. 采用的架构类型
 
@@ -72,7 +72,10 @@ employee-system/
 │   │   ├── mysql.py             # pymysql 连接封装
 │   │   └── mongo.py             # pymongo 连接封装
 │   ├── routes/
-│   │   └── employee.py          # 路由占位（F1-F6）
+│   │   └── employee.py          # 路由：F1-F3 已实现，F4-F6 占位
+│   ├── services/
+│   │   ├── employee_query.py    # F1/F2 查询服务
+│   │   └── employee_command.py  # F3 新增命令（发号 + Outbox）
 │   ├── worker/
 │   │   └── outbox_worker.py     # Outbox 投影 Worker 骨架
 │   ├── templates/
@@ -146,12 +149,12 @@ python scripts/reconcile.py
 | --- | --- | --- | --- | --- |
 | F1 | 员工列表分页、部门/入职时间筛选、工号排序 | `src/routes/employee.py`、`src/services/employee_query.py` | 三条件组合查询、连翻 3 页不重不漏 | 已实现 |
 | F2 | 员工详情含弹性档案 | `src/routes/employee.py`、`src/services/employee_query.py` | 字段完整、缺失字段隐藏 | 已实现 |
-| F3 | 新增员工、系统发号 | `src/services/`（待建） | 10 并发插入得到 10 个不同工号 | 待实现 |
+| F3 | 新增员工、系统发号 | `src/services/employee_command.py`、`src/routes/employee.py`、`src/templates/employees/form.html` | 10 并发插入得到 10 个不同工号 | 已实现 |
 | F4 | 修改员工、薪资留痕、并发防覆盖 | `src/services/`（待建） | 流水可查前后值、冲突有提示 | 待实现 |
 | F5 | 软删除与恢复 | `src/services/`（待建） | 列表消失、库中保留、恢复重现 | 待实现 |
 | F6 | 部门统计 | `src/services/`（待建） | 一次聚合、与手工核对一致 | 待实现 |
 | F7 | 两库对账 | `scripts/reconcile.py` | 缺档/薪资/状态差异清单为空 | 待实现 |
-| N1 | 工号并发唯一 | `src/services/`（待建） | 10 线程并发无重号 | 待实现 |
+| N1 | 工号并发唯一 | `src/services/employee_command.py` | 10 线程并发无重号 | 已实现（10/10，工号 E10000007–E10000016 不重复） |
 | N2 | 列表查询性能 | `employee_view` 索引 | 1 万文档 P95 ≤ 200ms，走索引 | 待实现 |
 | N3 | 同步延迟 | `outbox_worker.py` | 事件到投影 P95 ≤ 1s | 待实现 |
 | N4 | 故障可恢复 | Worker + 对账 | 停机 10 分钟重启后对账为 0 | 待实现 |
@@ -160,5 +163,5 @@ python scripts/reconcile.py
 
 | 序号 | 提交信息 | 说明 |
 | --- | --- | --- |
-| 1 | `feat: 初始化项目骨架与双库脚本` | 目录结构、建表建索引脚本 |
-| 2 | 待补充 | |
+| 1 | `chore: 初始化项目骨架与双库脚本` | 目录结构、建表建索引脚本、F1/F2 查询骨架 |
+| 2 | `feat: 实现员工新增与工号生成（F3）` | 新增表单、白名单校验、事务发号、Outbox 事件 |
