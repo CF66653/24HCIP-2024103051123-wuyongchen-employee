@@ -1,0 +1,164 @@
+# 员工信息管理系统（MongoDB + MySQL）
+
+> 课程：《酒店卡口基于 NoSQL 数据库检索技术项目实践》项目二
+> 班级-学号-姓名：待填写
+> 建议仓库名：`24大数据1班-2024xxxxxx-张三-employee`
+
+## 1. 项目简介
+
+面向人力资源部门的员工信息管理系统，管理员工主档（工号、姓名、部门、薪资、入职时间、在职状态）、弹性档案（技能、项目经历、证书）、部门统计报表与操作审计。
+
+硬性要求：
+
+1. 并发写入下工号不重号；
+2. 薪资每次变更可追溯；
+3. 离职员工可恢复；
+4. 部门统计报表秒开。
+
+当前进度：建库建表脚本、MongoDB 索引脚本、Flask 入口、双库连接已就绪；**F1/F2 查询功能已实现**（列表分页筛选、详情与弹性档案，派生库未命中时回源 MySQL）；写链路、Worker 与对账仍为骨架。
+
+## 2. 采用的架构类型
+
+多语言持久化（Polyglot Persistence）+ 权威库 / 派生库纵向分工 + Outbox 事件驱动最终一致。
+
+| 角色 | 存储 | 职责 | 禁止事项 |
+| --- | --- | --- | --- |
+| 权威库 | MySQL 8.0 | 员工主档、部门、薪资流水、Outbox 事件；事务与约束 | 不承担列表与报表查询 |
+| 派生库 | MongoDB 4.0 | 员工宽表、部门统计、操作日志、弹性档案 | 不作为权威数据源，页面不得直接改 |
+| 同步 | Outbox Worker | 消费事件表，幂等单向投影到 MongoDB | 不反向写权威库 |
+| 对账 | reconcile 脚本 | 输出两库差异清单 | 不自动修复，只报告 |
+
+核心红线：事务只覆盖 MySQL；禁止同一请求直接双写两库；跨库同步只走事件表；工号只由权威库生成。
+
+## 3. 数据架构说明
+
+### 3.1 MySQL 表（权威）
+
+| 表 | 作用 | 关键约束 |
+| --- | --- | --- |
+| `department` | 部门 | 部门名称唯一 |
+| `employee` | 员工主档 | 主键工号、部门外键、`(部门, 状态, 删除标记)` 复合索引、乐观锁版本号 |
+| `salary_log` | 薪资流水 | `(工号, 变更时间)` 复合索引 |
+| `outbox_event` | 事务性发件箱 | `(状态, 事件号)` 复合索引 |
+| `emp_no_seq` | 工号号段（辅助） | 单行表，原子取号 |
+
+### 3.2 MongoDB 集合（派生）
+
+| 集合 | 作用 | 关键索引 |
+| --- | --- | --- |
+| `employee_view` | 员工宽表（含弹性档案） | 工号唯一、`(部门名称, 删除标记)` 复合、姓名普通 |
+| `dept_stats` | 部门统计（报表秒开） | 部门名称唯一 |
+| `operation_log` | 操作审计 | `created_at` TTL 索引 |
+| `emp_counter` | 工号计数器（仅方案对比实验） | 默认 `_id`，**不作生产发号来源** |
+
+详细设计见 [docs/架构与数据架构说明.md](docs/架构与数据架构说明.md)。
+
+## 4. 目录结构
+
+```text
+employee-system/
+├── README.md
+├── .gitignore
+├── .env.example
+├── requirements.txt
+├── run.py
+├── sql/
+│   ├── 01_mysql_schema.sql      # MySQL 建库建表与初始数据
+│   └── 02_mongo_indexes.js      # MongoDB 集合与索引
+├── src/
+│   ├── app.py                   # Flask 应用工厂
+│   ├── config.py                # 环境配置
+│   ├── db/
+│   │   ├── mysql.py             # pymysql 连接封装
+│   │   └── mongo.py             # pymongo 连接封装
+│   ├── routes/
+│   │   └── employee.py          # 路由占位（F1-F6）
+│   ├── worker/
+│   │   └── outbox_worker.py     # Outbox 投影 Worker 骨架
+│   ├── templates/
+│   └── static/
+├── scripts/
+│   ├── reconcile.py             # 两库对账脚本骨架
+│   └── gen_data.py              # 测试数据生成脚本骨架
+└── docs/
+    ├── 架构与数据架构说明.md
+    └── 测试报告.md
+```
+
+## 5. 运行步骤
+
+### 5.1 初始化 MySQL
+
+```bash
+mysql -u root -p < sql/01_mysql_schema.sql
+```
+
+### 5.2 初始化 MongoDB
+
+```bash
+mongosh sql/02_mongo_indexes.js
+```
+
+如演示多文档事务，需以单节点副本集启动 MongoDB。
+
+### 5.3 Python 环境
+
+```bash
+python -m venv .venv
+# Windows
+.venv\Scripts\activate
+pip install -r requirements.txt
+copy .env.example .env
+```
+
+按本机实际情况修改 `.env`，**不要把 `.env` 提交到仓库**。
+
+### 5.4 启动服务
+
+```bash
+python run.py
+```
+
+浏览器访问 `http://127.0.0.1:5000/`。
+
+### 5.5 启动 Worker（骨架，待实现）
+
+```bash
+python -m src.worker.outbox_worker
+```
+
+### 5.6 对账（骨架，待实现）
+
+```bash
+python scripts/reconcile.py
+```
+
+## 6. Trae 使用说明
+
+- 在 Trae 中打开项目根目录，使用内置终端建虚拟环境、安装依赖、启动服务。
+- 所有源文件在 Trae 编辑器内编写；AI 生成的代码必须能自行解释。
+- 使用源代码管理面板完成暂存、提交、推送；提交信息带 `feat: / fix: / docs: / refactor:` 前缀，全程不少于 6 次有效提交。
+- 保留 AI 对话记录、报错分析截图、终端运行截图与提交列表截图作为过程证据。
+
+## 7. 验收对照表
+
+| 编号 | 需求 | 实现位置 | 验收方式 | 状态 |
+| --- | --- | --- | --- | --- |
+| F1 | 员工列表分页、部门/入职时间筛选、工号排序 | `src/routes/employee.py`、`src/services/employee_query.py` | 三条件组合查询、连翻 3 页不重不漏 | 已实现 |
+| F2 | 员工详情含弹性档案 | `src/routes/employee.py`、`src/services/employee_query.py` | 字段完整、缺失字段隐藏 | 已实现 |
+| F3 | 新增员工、系统发号 | `src/services/`（待建） | 10 并发插入得到 10 个不同工号 | 待实现 |
+| F4 | 修改员工、薪资留痕、并发防覆盖 | `src/services/`（待建） | 流水可查前后值、冲突有提示 | 待实现 |
+| F5 | 软删除与恢复 | `src/services/`（待建） | 列表消失、库中保留、恢复重现 | 待实现 |
+| F6 | 部门统计 | `src/services/`（待建） | 一次聚合、与手工核对一致 | 待实现 |
+| F7 | 两库对账 | `scripts/reconcile.py` | 缺档/薪资/状态差异清单为空 | 待实现 |
+| N1 | 工号并发唯一 | `src/services/`（待建） | 10 线程并发无重号 | 待实现 |
+| N2 | 列表查询性能 | `employee_view` 索引 | 1 万文档 P95 ≤ 200ms，走索引 | 待实现 |
+| N3 | 同步延迟 | `outbox_worker.py` | 事件到投影 P95 ≤ 1s | 待实现 |
+| N4 | 故障可恢复 | Worker + 对账 | 停机 10 分钟重启后对账为 0 | 待实现 |
+
+## 8. 提交记录
+
+| 序号 | 提交信息 | 说明 |
+| --- | --- | --- |
+| 1 | `feat: 初始化项目骨架与双库脚本` | 目录结构、建表建索引脚本 |
+| 2 | 待补充 | |

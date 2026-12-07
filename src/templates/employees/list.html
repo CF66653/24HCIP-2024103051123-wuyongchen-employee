@@ -1,0 +1,106 @@
+{% extends "base.html" %}
+
+{% block title %}员工列表 - 员工信息管理系统{% endblock %}
+
+{% block content %}
+<div class="page-head">
+  <div>
+    <h1>员工列表</h1>
+    <p class="muted">
+      数据来源：{{ "MongoDB 派生库" if source == "mongodb" else "MySQL 权威库（回源）" }}
+      · 共 {{ total }} 条 · 每页 {{ page_size }} 条
+    </p>
+  </div>
+</div>
+
+<form class="filters" method="get" action="{{ url_for('employee.list_employees') }}">
+  <label>
+    <span>部门</span>
+    <select name="dept">
+      <option value="">全部</option>
+      {% for name in departments %}
+      <option value="{{ name }}" {% if name == filters.dept %}selected{% endif %}>{{ name }}</option>
+      {% endfor %}
+    </select>
+  </label>
+  <label>
+    <span>入职起</span>
+    <input type="date" name="hire_from" value="{{ filters.hire_from }}">
+  </label>
+  <label>
+    <span>入职止</span>
+    <input type="date" name="hire_to" value="{{ filters.hire_to }}">
+  </label>
+  <label>
+    <span>工号排序</span>
+    <select name="order">
+      <option value="asc" {% if filters.order == "asc" %}selected{% endif %}>升序</option>
+      <option value="desc" {% if filters.order == "desc" %}selected{% endif %}>降序</option>
+    </select>
+  </label>
+  <div class="filter-actions">
+    <button type="submit">查询</button>
+    <a href="{{ url_for('employee.list_employees') }}">重置</a>
+  </div>
+</form>
+
+{% if items %}
+<table class="grid">
+  <thead>
+    <tr>
+      <th>工号</th>
+      <th>姓名</th>
+      <th>部门</th>
+      <th>薪资</th>
+      <th>入职时间</th>
+      <th>状态</th>
+      <th>操作</th>
+    </tr>
+  </thead>
+  <tbody>
+    {% for item in items %}
+    <tr>
+      <td>{{ item.emp_no }}</td>
+      <td>{{ item.name }}</td>
+      <td>{{ item.dept_name or "-" }}</td>
+      <td>{% if item.salary is not none %}{{ "%.2f"|format(item.salary) }}{% else %}-{% endif %}</td>
+      <td>{{ item.hire_date or "-" }}</td>
+      <td>
+        {% if item.is_deleted %}
+        <span class="badge badge-danger">已删除</span>
+        {% elif item.status == 1 %}
+        <span class="badge badge-ok">在职</span>
+        {% else %}
+        <span class="badge">离职</span>
+        {% endif %}
+      </td>
+      <td><a href="{{ url_for('employee.employee_detail', emp_no=item.emp_no) }}">详情</a></td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+{% else %}
+<p class="empty">
+  没有符合条件的员工。
+  {% if source == "mongodb" %}
+  <br>若派生库尚未投影数据，请先运行 Outbox Worker；当前筛选条件也可能没有命中。
+  {% endif %}
+</p>
+{% endif %}
+
+{% if total > 0 %}
+<div class="pager">
+  {% if prev_url %}
+  <a href="{{ prev_url }}">上一页</a>
+  {% else %}
+  <span class="disabled">上一页</span>
+  {% endif %}
+  <span>第 {{ page }} / {{ pages }} 页</span>
+  {% if next_url %}
+  <a href="{{ next_url }}">下一页</a>
+  {% else %}
+  <span class="disabled">下一页</span>
+  {% endif %}
+</div>
+{% endif %}
+{% endblock %}

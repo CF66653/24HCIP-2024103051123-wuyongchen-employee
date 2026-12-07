@@ -1,0 +1,13 @@
+{% extends "base.html" %}
+
+{% block title %}首页 - 员工信息管理系统{% endblock %}
+
+{% block content %}
+<h1>项目骨架</h1>
+<p>当前为骨架版本：建表脚本、集合索引脚本、Flask 入口与双库连接已就绪，业务功能待实现。</p>
+<ul>
+  <li>MySQL 8.0：权威库（员工主档、部门、薪资流水、Outbox 事件）</li>
+  <li>MongoDB 4.0：派生库（员工宽表、部门统计、操作日志、弹性档案）</li>
+</ul>
+<p>后续实现顺序：员工查询 → 新增/修改/删除 → 部门统计 → Outbox Worker → 对账。</p>
+{% endblock %}

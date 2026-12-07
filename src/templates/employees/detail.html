@@ -1,0 +1,92 @@
+{% extends "base.html" %}
+
+{% block title %}{{ item.name }} - 员工详情{% endblock %}
+
+{% block content %}
+<div class="page-head">
+  <div>
+    <h1>{{ item.name }} <span class="muted">{{ item.emp_no }}</span></h1>
+    <p class="muted">
+      数据来源：{{ "MongoDB 派生库" if item.source == "mongodb" else "MySQL 权威库（回源，弹性档案不可用）" }}
+      {% if item.updated_at %} · 更新于 {{ item.updated_at }}{% endif %}
+    </p>
+  </div>
+  <a class="back" href="{{ url_for('employee.list_employees') }}">返回列表</a>
+</div>
+
+<section class="panel">
+  <h2>基本信息</h2>
+  <dl class="info-grid">
+    <div><dt>工号</dt><dd>{{ item.emp_no }}</dd></div>
+    <div><dt>姓名</dt><dd>{{ item.name }}</dd></div>
+    <div><dt>部门</dt><dd>{{ item.dept_name or "未分配" }}</dd></div>
+    <div>
+      <dt>薪资</dt>
+      <dd>{% if item.salary is not none %}{{ "%.2f"|format(item.salary) }}{% else %}-{% endif %}</dd>
+    </div>
+    <div><dt>入职时间</dt><dd>{{ item.hire_date or "-" }}</dd></div>
+    <div><dt>在职状态</dt><dd>{% if item.status == 1 %}在职{% else %}离职{% endif %}</dd></div>
+    <div><dt>删除标记</dt><dd>{% if item.is_deleted %}已删除{% else %}正常{% endif %}</dd></div>
+  </dl>
+</section>
+
+{% set profile = item.profile %}
+{% if profile.skills or profile.projects or profile.certificates %}
+
+  {% if profile.skills %}
+  <section class="panel">
+    <h2>技能</h2>
+    <div class="chips">
+      {% for skill in profile.skills %}
+      <span class="chip">{{ skill.name }}{% if skill.level %} · {{ skill.level }}{% endif %}</span>
+      {% endfor %}
+    </div>
+  </section>
+  {% endif %}
+
+  {% if profile.projects %}
+  <section class="panel">
+    <h2>项目经历</h2>
+    <table class="grid">
+      <thead>
+        <tr><th>项目</th><th>角色</th><th>周期</th></tr>
+      </thead>
+      <tbody>
+        {% for project in profile.projects %}
+        <tr>
+          <td>{{ project.name }}</td>
+          <td>{{ project.role or "-" }}</td>
+          <td>{{ project.period or "-" }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </section>
+  {% endif %}
+
+  {% if profile.certificates %}
+  <section class="panel">
+    <h2>证书</h2>
+    <table class="grid">
+      <thead>
+        <tr><th>证书</th><th>颁发机构</th><th>获得时间</th></tr>
+      </thead>
+      <tbody>
+        {% for cert in profile.certificates %}
+        <tr>
+          <td>{{ cert.name }}</td>
+          <td>{{ cert.issuer or "-" }}</td>
+          <td>{{ cert.date or "-" }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </section>
+  {% endif %}
+
+{% else %}
+<section class="panel">
+  <p class="empty">暂无弹性档案（技能 / 项目经历 / 证书）。</p>
+</section>
+{% endif %}
+{% endblock %}
