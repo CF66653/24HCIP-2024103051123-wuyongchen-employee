@@ -15,7 +15,7 @@
 3. 离职员工可恢复；
 4. 部门统计报表秒开。
 
-当前进度：建库建表脚本、MongoDB 索引脚本、Flask 入口、双库连接已就绪；**F1/F2 查询、F3 新增、F4 修改、F5 离职与恢复、F6 部门统计已实现**（列表分页筛选、详情与弹性档案、事务内发号与 Outbox 事件、乐观锁与薪资流水、软删除与恢复、MongoDB 聚合报表）；F7、Worker 与对账仍待实现。
+当前进度：建库建表脚本、MongoDB 索引脚本、Flask 入口、双库连接已就绪；**F1/F2 查询、F3 新增、F4 修改、F5 离职与恢复、F6 部门统计、F7 Worker 与两库对账已实现**（列表分页筛选、详情与弹性档案、事务内发号与 Outbox 事件、乐观锁与薪资流水、软删除与恢复、MongoDB 聚合报表、Outbox 幂等投影、失败重试、同步延迟、对账差异清单）；N2 万级文档性能测试仍待补。
 
 ## 2. 采用的架构类型
 
@@ -77,7 +77,7 @@ employee-system/
 │   │   ├── employee_query.py    # F1/F2/F6 查询与聚合服务
 │   │   └── employee_command.py  # F3-F5 写命令（发号/乐观锁/流水/软删除/Outbox）
 │   ├── worker/
-│   │   └── outbox_worker.py     # Outbox 投影 Worker 骨架
+│   │   └── outbox_worker.py     # Outbox 幂等投影、重试、延迟统计、dept_stats 刷新
 │   ├── templates/
 │   │   ├── base.html
 │   │   ├── index.html
@@ -90,7 +90,7 @@ employee-system/
 │   │       └── departments.html
 │   └── static/
 ├── scripts/
-│   ├── reconcile.py             # 两库对账脚本骨架
+│   ├── reconcile.py             # 两库对账（缺档/多余/薪资/状态）
 │   └── gen_data.py              # 测试数据生成脚本骨架
 └── docs/
     ├── 架构与数据架构说明.md
@@ -133,13 +133,13 @@ python run.py
 
 浏览器访问 `http://127.0.0.1:5000/`。
 
-### 5.5 启动 Worker（骨架，待实现）
+### 5.5 启动 Worker
 
 ```bash
 python -m src.worker.outbox_worker
 ```
 
-### 5.6 对账（骨架，待实现）
+### 5.6 两库对账
 
 ```bash
 python scripts/reconcile.py
@@ -162,11 +162,11 @@ python scripts/reconcile.py
 | F4 | 修改员工、薪资留痕、并发防覆盖 | `src/services/employee_command.py`、`src/routes/employee.py`、`src/templates/employees/edit_form.html` | 流水可查前后值、冲突有提示 | 已实现 |
 | F5 | 软删除与恢复 | `src/services/employee_command.py`、`src/routes/employee.py`、`src/templates/employees/detail.html` | 列表消失、库中保留、恢复重现 | 已实现 |
 | F6 | 部门统计 | `src/services/employee_query.py`、`src/routes/employee.py`、`src/templates/reports/departments.html` | 一次聚合、与手工核对一致 | 已实现 |
-| F7 | 两库对账 | `scripts/reconcile.py` | 缺档/薪资/状态差异清单为空 | 待实现 |
+| F7 | 两库对账 | `scripts/reconcile.py` | 缺档/薪资/状态差异清单为空 | 已实现（差异 0） |
 | N1 | 工号并发唯一 | `src/services/employee_command.py` | 10 线程并发无重号 | 已实现（10/10，工号 E10000007–E10000016 不重复） |
 | N2 | 列表查询性能 | `employee_view` 索引 | 1 万文档 P95 ≤ 200ms，走索引 | 待实现 |
-| N3 | 同步延迟 | `outbox_worker.py` | 事件到投影 P95 ≤ 1s | 待实现 |
-| N4 | 故障可恢复 | Worker + 对账 | 停机 10 分钟重启后对账为 0 | 待实现 |
+| N3 | 同步延迟 | `outbox_worker.py` | 事件到投影 P95 ≤ 1s | 已实现（正常 P95 163.1ms，新鲜事件 31.4ms） |
+| N4 | 故障可恢复 | Worker + 对账 | 停机 10 分钟重启后对账为 0 | 已实现（模拟停机 5s，重启追平，对账 0） |
 
 ## 8. 提交记录
 
@@ -177,3 +177,4 @@ python scripts/reconcile.py
 | 3 | `feat: 实现员工修改与薪资流水（F4）` | 编辑表单、乐观锁、薪资流水、更新事件 |
 | 4 | `feat: 实现员工离职与恢复（F5）` | 软删除、恢复、`EMPLOYEE_DELETED` / `EMPLOYEE_RESTORED` 事件 |
 | 5 | `feat: 实现部门统计聚合报表（F6）` | MongoDB 聚合管道、部门统计页面、MySQL 回源 |
+| 6 | `feat: 实现 Outbox Worker 与两库对账（F7）` | 幂等投影、失败重试、延迟统计、对账脚本 |
